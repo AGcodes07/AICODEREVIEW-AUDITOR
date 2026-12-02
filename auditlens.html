@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AuditLens – Code Review Risk Auditor</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f7f9;--card:#fff;--ink:#14171c;--mute:#5d6673;--line:#e2e5ea;--accent:#3b5bdb;--code:#f1f3f6;
+--crit:#c92a2a;--high:#e8590c;--med:#d9a400;--low:#5c7cfa;--ok:#2f9e44}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--card:#171a21;--ink:#e8eaee;--mute:#9aa3b0;--line:#2a2f3a;--accent:#7c93ff;--code:#12151b;--crit:#ff6b6b;--high:#ff922b;--med:#fcc419;--low:#91a7ff;--ok:#51cf66}}
+:root[data-theme="dark"]{--bg:#0f1115;--card:#171a21;--ink:#e8eaee;--mute:#9aa3b0;--line:#2a2f3a;--accent:#7c93ff;--code:#12151b;--crit:#ff6b6b;--high:#ff922b;--med:#fcc419;--low:#91a7ff;--ok:#51cf66}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:22px;margin:0;letter-spacing:-.2px}h1 span{color:var(--accent)}
+.sub{color:var(--mute);font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 10px}
+textarea{width:100%;height:300px;resize:vertical;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+[data-theme="dark"] button.primary,:root:not([data-theme="light"]) button.primary{color:#0f1115}
+label{font-size:13px;color:var(--mute)}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+@media(max-width:600px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{border:1px solid var(--line);border-radius:10px;padding:10px}
+.tile b{display:block;font-size:20px}.tile small{color:var(--mute);font-size:12px}
+.verdict{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.score{font-size:54px;font-weight:800;line-height:1}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;color:#fff}
+.bar{height:10px;border-radius:99px;background:linear-gradient(90deg,var(--ok),var(--med),var(--high),var(--crit));position:relative;margin:12px 0 4px}
+.bar i{position:absolute;top:-4px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.note{background:var(--code);border-radius:8px;padding:10px;font-size:13px;margin-top:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.chip{font-size:12px;padding:3px 10px;border-radius:99px}
+.chip.off{opacity:.4}
+.f{border:1px solid var(--line);border-left:4px solid var(--low);border-radius:8px;padding:10px;margin-bottom:8px;cursor:pointer}
+.f:hover{border-color:var(--accent)}
+.f h3{margin:0 0 2px;font-size:14px}.f p{margin:2px 0;font-size:13px;color:var(--mute)}
+.f code{font:12px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px;color:var(--ink)}
+.critical{--c:var(--crit)}.high{--c:var(--high)}.medium{--c:var(--med)}.low{--c:var(--low)}
+.f.critical,.f.high,.f.medium,.f.low{border-left-color:var(--c)}
+.chip,.badge.sev{background:var(--c);color:#fff}
+.chip.medium{color:#14171c}
+.codeview{background:var(--code);border:1px solid var(--line);border-radius:8px;max-height:340px;overflow:auto;font:12px/1.6 ui-monospace,Menlo,Consolas,monospace}
+.ln{display:flex;white-space:pre;border-left:3px solid transparent}
+.ln span:first-child{width:38px;flex:none;text-align:right;padding-right:10px;color:var(--mute);user-select:none}
+.ln.flag{background:color-mix(in srgb,var(--c) 16%,transparent);border-left-color:var(--c)}
+.ln.flash{outline:2px solid var(--accent)}
+.empty{color:var(--mute);text-align:center;padding:36px 10px}
+details{margin-top:14px;font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><h1>Audit<span>Lens</span> · Code Review Risk Auditor</h1>
+ <div class="sub">Paste a diff or file, set your review time budget, get findings and a time-adjusted risk score.</div></div>
+ <button id="theme">Toggle theme</button>
+</header>
+<div class="grid">
+ <section class="card">
+  <h2>1 · Code under review</h2>
+  <textarea id="code" spellcheck="false" placeholder="Paste JavaScript or Python here…"></textarea>
+  <div class="row">
+   <button id="sJs">Load JS sample</button><button id="sPy">Load Python sample</button><button id="clr">Clear</button>
+  </div>
+  <div class="row">
+   <label for="mins">Review time allocated:</label>
+   <input type="range" id="mins" min="2" max="120" value="10">
+   <b id="minsV">10 min</b>
+  </div>
+  <div class="row"><button class="primary" id="run">Run audit</button><span class="sub" id="lang"></span></div>
+ </section>
+ <section class="card" id="out">
+  <h2>2 · Audit result</h2>
+  <div class="empty">Load a sample and press <b>Run audit</b>.</div>
+ </section>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const SEV={critical:10,high:6,medium:3,low:1},TRIAGE={critical:5,high:3,medium:1.5,low:.5};
+const NOCOMMENT=/^\s*(\/\/|#|\*)/;
+const RULES=[
+{id:"SEC-EVAL",sev:"critical",t:"Dynamic code execution",re:/\beval\s*\(|new Function\s*\(|(^|[^.\w])exec\s*\(/,why:"Runs strings as code; attacker-controlled input becomes remote code execution.",fix:"Remove it. Use JSON.parse, ast.literal_eval or a whitelist of operations."},
+{id:"SEC-SECRET",sev:"critical",t:"Hard-coded secret",re:/(pass(word)?|secret|api[_-]?key|token)\s*[:=]\s*["'][^"'\s]{6,}["']/i,why:"Secrets in source leak through git history and logs.",fix:"Load from environment or a secret manager, and rotate this value."},
+{id:"SEC-SQLI",sev:"critical",t:"SQL injection risk",re:/(execute|query)\s*\(\s*f["']|(select|insert into|update\s+\w+\s+set|delete from)\b.*(["'`]\s*\+\s*[\w(]|\$\{)/i,why:"Query is built by string concatenation or interpolation.",fix:"Use parameterised queries / prepared statements."},
+{id:"SEC-CMD",sev:"high",t:"Shell command execution",re:/shell\s*=\s*True|os\.system\s*\(|execSync\s*\(/,why:"Shell interpretation allows command injection.",fix:"Pass an argument list without a shell; validate inputs."},
+{id:"SEC-DESER",sev:"high",t:"Unsafe deserialisation",re:/pickle\.loads?\s*\(|yaml\.load\s*\((?![^)]*Loader)/,why:"Deserialising untrusted data can execute code.",fix:"Use json, or yaml.safe_load."},
+{id:"SEC-XSS",sev:"high",t:"XSS sink",re:/\.innerHTML\s*=|document\.write\s*\(|dangerouslySetInnerHTML/,why:"Unescaped HTML injection into the DOM.",fix:"Use textContent or sanitise with a vetted library."},
+{id:"SEC-TLS",sev:"high",t:"TLS verification disabled",re:/verify\s*=\s*False|rejectUnauthorized\s*:\s*false/,why:"Enables man-in-the-middle attacks.",fix:"Keep verification on; pin or install the right CA."},
+{id:"SEC-HASH",sev:"medium",t:"Weak hash algorithm",re:/hashlib\.(md5|sha1)|createHash\(["'](md5|sha1)["']\)/,why:"MD5/SHA-1 are broken for security use.",fix:"Use bcrypt/argon2 for passwords, SHA-256+ for integrity."},
+{id:"SEC-RAND",sev:"medium",t:"Non-cryptographic randomness",re:/Math\.random\s*\(/,why:"Predictable; unsafe for tokens or IDs.",fix:"Use crypto.randomUUID() / crypto.getRandomValues()."},
+{id:"SEC-HTTP",sev:"medium",t:"Plain HTTP URL",re:/["']http:\/\/(?!localhost|127\.)/,why:"Traffic is unencrypted.",fix:"Use https://."},
+{id:"REL-CATCH",sev:"high",t:"Swallowed exception",re:/catch\s*(\([^)]*\))?\s*\{\s*\}/g,multi:1,lang:"js",comments:1,why:"Failures vanish silently and become undebuggable.",fix:"Log with context and rethrow or return a real error."},
+{id:"REL-EXCEPT",sev:"medium",t:"Bare or silent except",re:/^\s*except\s*:|except\s+[\w.]+(\s+as\s+\w+)?\s*:\s*pass\b/,lang:"py",why:"Catches everything incl. KeyboardInterrupt and hides bugs.",fix:"Catch specific exceptions and log them."},
+{id:"REL-MUTDEF",sev:"medium",t:"Mutable default argument",re:/def\s+\w+\(.*=\s*(\[\]|\{\})/,lang:"py",why:"Default is shared across calls, causing state leaks.",fix:"Default to None and create inside the function."},
+{id:"REL-EQ",sev:"low",t:"Loose equality",re:/[^=!<>]==[^=]/,lang:"js",why:"Type coercion causes surprising matches.",fix:"Use === / !==."},
+{id:"REL-VAR",sev:"low",t:"var declaration",re:/\bvar\s+\w+/,lang:"js",why:"Function scoping and hoisting invite bugs.",fix:"Use const / let."},
+{id:"MAINT-TODO",sev:"low",t:"Unresolved TODO/FIXME",re:/TODO|FIXME|HACK|XXX/,comments:1,why:"Known gap shipping to production.",fix:"Resolve it or link a tracked ticket."},
+{id:"MAINT-LOG",sev:"low",t:"Debug logging left in",re:/console\.log\s*\(|(^|\s)print\s*\(/,why:"Noise and possible data leakage in logs.",fix:"Use a structured logger with levels."},
+{id:"MAINT-LONG",sev:"low",t:"Very long line",fn:l=>l.length>140,why:"Hard to review, and reviewers skim.",fix:"Break it up."}
+];
+const SAMPLES={js:`const express = require('express');
+const db = require('./db');
+const API_KEY = "sk_live_51HxxxSECRETKEY";
+var app = express();
+
+app.get('/user', async (req, res) => {
+  const q = "SELECT * FROM users WHERE id = " + req.query.id;
+  try {
+    const rows = await db.query(q);
+    res.json(rows);
+  } catch (e) {}
+});
+
+function render(bio) {
+  document.getElementById('out').innerHTML = bio;
+}
+
+app.post('/calc', (req, res) => {
+  // TODO: validate input
+  const result = eval(req.body.expr);
+  if (result == null) console.log('empty');
+  res.send(String(result));
+});
+
+function makeToken() {
+  return Math.random().toString(36).slice(2);
+}`,py:`import pickle, hashlib, subprocess, yaml
+
+DB_PASSWORD = "hunter2-prod-pass"
+
+def load_session(blob, history=[]):
+    data = pickle.loads(blob)
+    history.append(data)
+    return data
+
+def find_user(cur, uid):
+    cur.execute(f"SELECT * FROM users WHERE id = {uid}")
+    return cur.fetchone()
+
+def run(cmd):
+    try:
+        return subprocess.check_output(cmd, shell=True)
+    except:
+        pass
+
+def fingerprint(pw):
+    return hashlib.md5(pw.encode()).hexdigest()
+
+cfg = yaml.load(open("conf.yml"))
+print("loaded", cfg)  # TODO remove`};
+let findings=[],active={critical:1,high:1,medium:1,low:1},lastCtx=null;
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const detect=c=>/\bdef\s+\w+\(|^\s*(import|from)\s+\w+/m.test(c)&&!/\b(const|let|function)\b|=>/.test(c)?"py":"js";
+
+function audit(){
+ const code=$("code").value,lines=code.split("\n");
+ const loc=lines.filter(l=>l.trim()&&!NOCOMMENT.test(l)).length;
+ if(!loc){$("out").innerHTML='<h2>2 · Audit result</h2><div class="empty">Nothing to audit. Paste some code first.</div>';return}
+ const lang=detect(code);$("lang").textContent="Detected: "+(lang==="py"?"Python":"JavaScript");
+ findings=[];const seen=new Set();
+ const add=(r,n)=>{const k=r.id+n;if(seen.has(k))return;seen.add(k);findings.push({...r,line:n,src:lines[n-1].trim().slice(0,90)})};
+ RULES.forEach(r=>{
+  if(r.lang&&r.lang!==lang)return;
+  if(r.multi){const re=new RegExp(r.re.source,"g");let m;while((m=re.exec(code))){add(r,code.slice(0,m.index).split("\n").length);if(!m[0].length)re.lastIndex++}return}
+  lines.forEach((l,i)=>{if(!r.comments&&NOCOMMENT.test(l))return;if(r.fn?r.fn(l):r.re.test(l))add(r,i+1)});
+ });
+ findings.sort((a,b)=>SEV[b.sev]-SEV[a.sev]||a.line-b.line);
+ const alloc=+$("mins").value;
+ const w=findings.reduce((s,f)=>s+SEV[f.sev],0);
+ const base=100*(1-Math.exp(-w/25));
+ const needed=loc/300*60+findings.reduce((s,f)=>s+TRIAGE[f.sev],0);
+ const cov=Math.min(1,alloc/needed),unc=1-cov;
+ const risk=Math.round(base+(100-base)*unc*0.6);
+ const crit=findings.some(f=>f.sev==="critical");
+ let verdict,vc;
+ if(crit||risk>=70){verdict="BLOCK MERGE";vc="var(--crit)"}
+ else if(risk>=40){verdict="CHANGES REQUESTED";vc="var(--high)"}
+ else if(risk>=20){verdict="PROCEED WITH CAUTION";vc="var(--med)"}
+ else{verdict="LOW RISK";vc="var(--ok)"}
+ const missed=Math.round(findings.length*unc*0.6);
+ let rec=[];
+ if(unc>0)rec.push(`Time budget covers only <b>${Math.round(cov*100)}%</b> of a thorough review. Allocate <b>≈${Math.ceil(needed)} min</b>, or split the change.`);
+ else rec.push("Time budget is sufficient for a thorough review of this change.");
+ if(loc>400)rec.push("Change exceeds ~400 LOC, where review effectiveness drops sharply. Split it into smaller PRs.");
+ if(crit)rec.push("At least one <b>critical</b> finding forces a block regardless of the score.");
+ lastCtx={loc,alloc,needed,cov,risk,verdict,w,missed,lang};
+ $("out").innerHTML=`<h2>2 · Audit result</h2>
+ <div class="verdict"><div class="score" style="color:${vc}">${risk}</div>
+ <div><span class="badge" style="background:${vc}">${verdict}</span><div class="sub">Time-adjusted risk score (0–100)</div></div></div>
+ <div class="bar"><i style="left:${risk}%"></i></div>
+ <div class="tiles">
+  <div class="tile"><b>${loc}</b><small>Lines of code</small></div>
+  <div class="tile"><b>${findings.length}</b><small>Findings (${w} weighted pts)</small></div>
+  <div class="tile"><b>${alloc} / ${Math.ceil(needed)} min</b><small>Allocated / needed</small></div>
+  <div class="tile"><b>${missed}</b><small>Est. findings a human could miss</small></div>
+ </div>
+ <div class="note">${rec.join("<br>")}</div>
+ <h2 style="margin-top:16px">Findings</h2>
+ <div class="chips" id="chips"></div><div id="list"></div>
+ <h2 style="margin-top:16px">Annotated code</h2><div class="codeview" id="cv"></div>
+ <div class="row"><button id="copy">Copy report (Markdown)</button><span class="sub" id="cmsg"></span></div>
+ <details><summary>How the score works</summary>
+ <p><b>Base risk</b> = 100 × (1 − e<sup>−W/25</sup>), where W is the severity-weighted sum (critical 10, high 6, medium 3, low 1).
+ <b>Time needed</b> = LOC ÷ 300 per hour (industry review-rate guidance) + triage time per finding (5 / 3 / 1.5 / 0.5 min).
+ <b>Coverage</b> = allocated ÷ needed. <b>Final risk</b> = base + (100 − base) × uncovered share × 0.6. Any critical finding forces BLOCK.
+ Findings come from a deterministic pattern engine, so expect some false positives; treat them as review prompts, not verdicts.</p></details>`;
+ drawChips();drawList();drawCode(lines);
+ $("copy").onclick=copyReport;
+}
+function drawChips(){
+ $("chips").innerHTML=["critical","high","medium","low"].map(s=>{const n=findings.filter(f=>f.sev===s).length;
+ return `<span class="chip ${s} ${active[s]?"":"off"}" data-s="${s}" style="cursor:pointer">${s} · ${n}</span>`}).join("");
+ $("chips").querySelectorAll(".chip").forEach(c=>c.onclick=()=>{active[c.dataset.s]=!active[c.dataset.s];drawChips();drawList()});
+}
+function drawList(){
+ const fs=findings.filter(f=>active[f.sev]);
+ $("list").innerHTML=fs.length?fs.map(f=>`<div class="f ${f.sev}" data-l="${f.line}">
+ <h3><span class="badge sev ${f.sev}">${f.sev}</span> ${esc(f.t)} <span class="sub">· line ${f.line} · ${f.id}</span></h3>
+ <p><code>${esc(f.src)}</code></p><p>${esc(f.why)}</p><p><b>Fix:</b> ${esc(f.fix)}</p></div>`).join(""):'<div class="empty">No findings in this filter.</div>';
+ $("list").querySelectorAll(".f").forEach(e=>e.onclick=()=>{const t=$("L"+e.dataset.l);if(!t)return;t.scrollIntoView({block:"center",behavior:"smooth"});t.classList.add("flash");setTimeout(()=>t.classList.remove("flash"),1200)});
+}
+function drawCode(lines){
+ const top={};findings.forEach(f=>{if(!top[f.line])top[f.line]=f.sev});
+ $("cv").innerHTML=lines.map((l,i)=>{const s=top[i+1];return `<div class="ln ${s?"flag "+s:""}" id="L${i+1}"><span>${i+1}</span><span>${esc(l)||" "}</span></div>`}).join("");
+}
+function copyReport(){
+ const c=lastCtx;
+ const md=`# AuditLens report\n\n- Verdict: **${c.verdict}** (risk ${c.risk}/100)\n- LOC: ${c.loc} · Review time: ${c.alloc} min allocated / ${Math.ceil(c.needed)} min needed (${Math.round(c.cov*100)}% coverage)\n- Findings: ${findings.length}\n\n`+findings.map(f=>`- **[${f.sev.toUpperCase()}]** L${f.line} ${f.t}: ${f.why} Fix: ${f.fix}`).join("\n");
+ const done=ok=>$("cmsg").textContent=ok?"Copied.":"Copy blocked by the browser; select the text manually.";
+ try{navigator.clipboard.writeText(md).then(()=>done(true),()=>fb())}catch(e){fb()}
+ function fb(){try{const t=document.createElement("textarea");t.value=md;document.body.appendChild(t);t.select();const ok=document.execCommand("copy");t.remove();done(ok)}catch(e){done(false)}}
+}
+$("run").onclick=audit;
+$("sJs").onclick=()=>{$("code").value=SAMPLES.js;audit()};
+$("sPy").onclick=()=>{$("code").value=SAMPLES.py;audit()};
+$("clr").onclick=()=>{$("code").value="";$("lang").textContent="";$("out").innerHTML='<h2>2 · Audit result</h2><div class="empty">Load a sample and press <b>Run audit</b>.</div>'};
+$("mins").oninput=()=>{$("minsV").textContent=$("mins").value+" min";if(lastCtx&&$("code").value.trim())audit()};
+$("theme").onclick=()=>{const d=document.documentElement,cur=d.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");d.dataset.theme=cur==="dark"?"light":"dark"};
+</script>
+</body>
+</html>
